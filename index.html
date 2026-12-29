@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buket segar dari kode</title>
+<meta name="claude:search" content="Animasi buket bunga segar yang tersusun dari ribuan titik, dengan kupu-kupu dan kode yang mengetik sendiri. Geser untuk memutar bunga, ketuk dua kali untuk mengulang.">
+<style>
+:root{color-scheme:dark;--bg:#040705;--fg:#b9c9bd}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden}
+body{display:flex;flex-direction:column}
+canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
+pre{margin:0;height:27%;padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px));font:11px/1.5 ui-monospace,Menlo,monospace;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;white-space:pre-wrap;box-sizing:border-box;-webkit-mask-image:linear-gradient(transparent,#000 45%)}
+body{background:radial-gradient(ellipse at 50% 34%,#ffd9a8aa,transparent 42%),linear-gradient(#2c2a63,#8a4f82 34%,#e58a7b 56%,#3d6b4f 74%,#10291d) fixed}
+canvas,pre{position:relative;z-index:1}
+pre{color:#e8f5ea;background:linear-gradient(transparent,#06140de6 40%)}
+b{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;animation:naik var(--d) linear var(--w) infinite}
+b.k{border-radius:80% 0 80% 0;animation-name:jatuh}
+@keyframes naik{0%{transform:translate(var(--x),80vh);opacity:0}30%,70%{opacity:.8}100%{transform:translate(calc(var(--x) + 6vw),5vh);opacity:0}}
+@keyframes jatuh{0%{transform:translate(var(--x),-8vh) rotate(0)}100%{transform:translate(calc(var(--x) - 25vw),105vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){b{display:none}}
+</style></head><body>
+<canvas aria-label="Buket bunga segar yang berputar"></canvas><pre></pre>
+<script>
+const cv=document.querySelector('canvas'),pre=document.querySelector('pre');
+const P=[],R=Math.random,TAU=Math.PI*2;
+// cahaya taman dan kelopak yang berjatuhan
+for(let i=0;i<64;i++){const e=document.createElement('b'),petal=i>=40,z=petal?7+R()*9:3+R()*(i<10?34:6);
+  if(petal)e.className='k';
+  e.style.cssText=`width:${z}px;height:${z}px;--x:${R()*105}vw;--d:${8+R()*10}s;--w:${-R()*18}s;background:${petal?['#ffc4d6','#fff1f4','#ff94b0'][i%3]:i<10?'#ffe7b033':'#fff2a8'};box-shadow:${petal||i<10?'none':'0 0 9px 3px #ffd96688'}`;
+  document.body.prepend(e)}
+const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let asal=[0,.45,0]; // titik awal tiap bagian saat mekar
+const dot=(p,n,c,delay,sway,type=0,size=1)=>P.push(...p,...n,...c,delay,sway,type,size,...asal);
+function basis(axis){const u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0]));return[u,cross(axis,u)]}
+
+// satu kelopak: melengkung, berurat, ujungnya lebih terang
+function petal(o,ax,a,tilt,len,wid,cup,curl,c1,c2,delay,n=700){
+  asal=o;
+  const [u,v]=basis(ax),r=add(u.map(x=>x*Math.cos(a)),v,Math.sin(a)),side=cross(ax,r);
+  const at=(s,t)=>{
+    const w=wid*Math.pow(Math.sin(Math.PI*Math.min(.96,s*.8+.06)),.7);
+    let p=add(o,r,len*s*Math.sin(tilt)+curl*s*s*s);
+    p=add(p,ax,len*s*Math.cos(tilt)-curl*.5*s**4+cup*t*t*w+.012*Math.sin(t*7+a*3)*s*s);
+    return add(p,side,t*w)};
+  const m=n*1.8|0;
+  for(let i=0;i<m;i++){
+    const s=Math.sqrt((i+.5)/m),t=(i*.618034%1)*2-1,p=at(s,t);
+    const nr=norm(cross(add(at(s+.01,t),p,-1),add(at(s,t+.01),p,-1)));
+    let c=mix(c1,c2,Math.min(1,s*s+Math.abs(t)**4*.35));
+    const vein=1+.09*Math.sin(t*19)*(1-s*.5);
+    dot(p,nr,c.map(x=>x*vein),delay+s*.5,s,R()<.0035?1:0);
+  }
+}
+// mawar taman: lapisan kelopak dari kuncup ke mekar
+function rose(o,ax,size,c1,c2,delay){
+  for(let k=0;k<30;k++){const q=k/29;
+    petal(add(o,ax,-.07*q),ax,k*2.39996,.12+1.15*q**1.4,size*(.55+.45*q),size*(.3+.28*q),.55,size*.22*q*q,c1,c2,delay+q*.7,330)}
+}
+// lili segar dengan bintik dan benang sari
+function lily(o,ax,size,delay){
+  for(let k=0;k<6;k++)petal(o,ax,k*TAU/6+(k%2)*.08,.85,size*1.25,size*(k%2?.34:.25),.35,size*.45,hex('#b9d86a'),hex(k%2?'#fff6f4':'#ffd3df'),delay+k*.07,1500);
+  const [u,v]=basis(ax);
+  for(let k=0;k<6;k++){const a=k*TAU/6+.5,e=add(add(add(o,ax,size*.8),u,Math.cos(a)*size*.35),v,Math.sin(a)*size*.35);
+    for(let i=0;i<90;i++)dot(mix(o,e,i/90),ax,hex('#cfe58a'),delay+.6,i/90);
+    for(let i=0;i<70;i++)dot(add(e,[R()-.5,R()-.5,R()-.5],.05),ax,hex('#e8891c'),delay+.8,1,0,1.2)}
+}
+function daisy(o,ax,size,delay){
+  for(let k=0;k<22;k++)petal(o,ax,k*TAU/22,1.4+R()*.15,size,size*.13,.2,0,hex('#e9efcf'),hex('#ffffff'),delay,150);
+  const [u,v]=basis(ax);
+  for(let i=0;i<500;i++){const r=Math.sqrt(R())*size*.27,a=R()*TAU;
+    dot(add(add(add(o,u,Math.cos(a)*r),v,Math.sin(a)*r),ax,.06*(1-(r/size/.27)**2)+.01),ax,mix(hex('#ffd21f'),hex('#d99000'),R()),delay+.5,1,0,1.3)}
+}
+const C=[0,.45,0];
+function place(x,y,z,d=.72){const ax=norm([x,y,z]);return[add(C,ax,d),ax]}
+// susunan melingkar: 1 di puncak, 5 di tengah, 10 di tepi
+const ring=(sudut,a,d)=>place(Math.sin(sudut)*Math.sin(a),Math.cos(sudut),Math.sin(sudut)*Math.cos(a),d);
+const warna=[['#d81e50','#ff8fa8'],['#ff6f61','#ffd0b5'],['#e8336d','#ffc1d6']].map(w=>w.map(hex));
+rose(...place(0,1,0,.86),.34,...warna[0],1.6);
+[[.52,6,.84],[1.02,11,.82],[1.52,15,.8]].forEach(([sudut,n,d],r)=>{
+  for(let k=0;k<n;k++){const q=ring(sudut,(k+r*.5)*TAU/n,d),w=warna[(k+r)%3],t=1.8+r*.4+k*.05;
+    if(k%3==1&&r<2)lily(...q,.29,t);else if(k%3==2&&r>0)daisy(...q,.25,t);else rose(...q,.31,...w,t)}});
+for(let i=0;i<40000;i++){const y=1-(i+.5)/40000*.95,a=i*2.39996,q=Math.sqrt(1-y*y),d=[Math.cos(a)*q,y,Math.sin(a)*q];
+  const g=.5+.5*Math.sin(d[0]*23)*Math.sin(d[1]*19)*Math.sin(d[2]*21);
+  dot(add(C,d,.72+.07*g),d,mix(hex('#8e1c45'),hex('#e26a8c'),g),1.4+R(),0,0,2)}
+// daun rapi mengelilingi tepi
+for(let k=0;k<20;k++){const a=k*TAU/20,[o,ax]=ring(1.85,a,.5);
+  petal(o,ax,0,.25,.56,.12,.4,.08,hex('#12421f'),hex(k%2?'#4f9a3a':'#7db84f'),1.2+k*.05,650)}
+// bunga kecil putih di sela-sela
+for(let k=0;k<20;k++){const [o]=ring(k%2?1.13:.45,(k+.5)*TAU/(k%2?10:5),.95);
+  asal=o;for(let i=0;i<40;i++)dot(add(o,[R()-.5,R()-.5,R()-.5],.08),[0,1,0],hex('#fffbe8'),3+k*.05,1)}
+asal=C;
+// isian bagian dalam supaya tidak bolong
+for(let i=0;i<26000;i++){const y=1-(i+.5)/26000*1.25,a=i*2.39996,q=Math.sqrt(1-y*y),d=[Math.cos(a)*q,y,Math.sin(a)*q];
+  dot(add(C,d,.6+R()*.12),d,mix(hex('#123d1c'),hex('#3f7a2e'),R()),1+R(),0,0,2)}
+// kertas pembungkus dan pita
+for(let i=0;i<70000;i++){const a=i*.618034%1*TAU,h=(i+.5)/70000,f=Math.sin(a*11)*.035*h,edge=.14*Math.sin(a*3+1)-.2*Math.max(0,Math.sin(a));
+  const low=h<.2,r=low?.17+(.2-h)*1.1+f:.17+(h-.2)*1.12+f,y=-1.35+h*1.65+(h>.6?edge*(h-.6)*2.5:0);
+  const c=mix(hex('#b99a72'),hex('#efdcb8'),h*.7+.3*Math.abs(Math.sin(a*5.5)));
+  asal=[0,y,0];dot([Math.cos(a)*r,y,Math.sin(a)*r],norm([Math.cos(a),-.4,Math.sin(a)]),h>.98?hex('#fff3da'):c,.5+h*.9,0,0,1.25)}
+asal=[0,-1.02,.3];
+for(let i=0;i<9000;i++){const s=R()*TAU,w=(R()-.5)*.09,k=i%2?1:-1,tail=i%3==0,q=R();
+  const p=tail?[k*(.04+q*.28)+w,-1.02-q*.45,.29+q*.1]:[k*(.2-.2*Math.cos(s)),-1.02+.11*Math.sin(s)+w,.3+.05*Math.sin(s)];
+  dot(p,[0,.2,1],hex(R()<.5?'#9fbf9a':'#c4dcbc'),1.5,0,0,1.2)}
+// tangkai yang tumbuh dari bawah
+asal=[0,-1.35,0];
+for(let k=0;k<14;k++){const a=k*2.39996,ujung=[Math.cos(a)*.5,.35,Math.sin(a)*.5];
+  for(let i=0;i<260;i++){const q=i/260;dot(add(mix(asal,ujung,q),[R()-.5,0,R()-.5],.035),[Math.cos(a),0,Math.sin(a)],mix(hex('#245c22'),hex('#7cbb4c'),q),q*.5,0,0,1.6)}}
+// jejak cahaya kupu-kupu
+for(let i=0;i<900;i++){const q=i/900;
+  dot([R()-.5,R()-.5,R()-.5].map(x=>x*(.04+q*.3)),[0,0,1],mix(hex('#fffbe0'),hex('#ffb84d'),q),0,q,3,1.8-q)}
+// kupu-kupu
+for(let i=0;i<3500;i++){const s=R()<.5?-1:1,t=R()*TAU,q=Math.sqrt(R()),up=R()<.62;
+  const x=s*q*(up?.17:.11)*(1+Math.cos(t))*.9+s*.008,z=(up?-.06:.08)+q*Math.sin(t)*(up?.09:.075);
+  dot([x,0,z],[0,1,0],q>.85?hex('#2a1606'):mix(hex('#ffe45c'),hex('#ff8a00'),q),0,0,2,1.1)}
+
+const gl=cv.getContext('webgl',{antialias:true});
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+const pg=gl.createProgram();
+gl.attachShader(pg,sh(35633,`
+attribute vec3 p,n,c,a;attribute vec4 i;
+uniform float T,yaw,zoom,asp,px,fit;varying vec3 col;
+float h(float a){return fract(sin(a)*43758.5453);}
+vec3 jalur(float t){
+ vec3 masuk=vec3(-1.6+.75*t,-1.8+t*.95+sin(t*3.)*.15,.9);
+ vec3 putar=vec3(sin(t*.55)*1.15,1.1+sin(t*1.3)*.22,cos(t*.55)*1.15);
+ return mix(masuk,putar,smoothstep(1.4,3.6,t));
+}
+void main(){
+ vec3 q=p,m=n;
+ float glow=0.;
+ if(i.z>2.5){
+  float t=T-i.y*1.1;
+  q=jalur(t)+p;
+  if(t<0.||T>4.6+i.y*1.5)q=vec3(9.);
+ }else if(i.z>1.5){
+  float f=sin(T*11.)*.95,x=abs(q.x);
+  q=vec3(sign(q.x)*x*cos(f),x*sin(f),q.z)+jalur(T);
+ }else{
+  float w=i.y*i.y;
+  q.x+=sin(T*1.4+p.y*2.+p.z*3.)*.022*w;q.z+=cos(T*1.1+p.x*3.)*.018*w;
+  float k=clamp((T-1.5-i.x*1.7)/1.4,0.,1.),j=k-1.;
+  // sebagian titik berputar seperti tornado sebelum membentuk buket
+  float s=h(dot(p,vec3(39.3,11.1,83.2))),yy=-1.6+h(s*7.)*3.2,ang=s*628.+T*(2.6+h(s*5.)*1.5),rad=.2+(yy+1.6)*.36+h(s*3.)*.22;
+  bool pusar=s>.88;
+  vec3 awal=pusar?vec3(cos(ang)*rad,yy,sin(ang)*rad):a;
+  q=mix(awal,q,1.+2.4*j*j*j+1.4*j*j);
+  glow=sin(k*3.1416)*step(.7,h(dot(p,vec3(12.9,78.2,37.7))));
+  if(k<=0.&&(!pusar||T<h(s*9.)*1.2))q=vec3(9.);
+ }
+ float cs=cos(yaw),sn=sin(yaw);mat3 M=mat3(cs,0,-sn,0,1,0,sn,0,cs);
+ q=M*q;m=M*m;
+ q.yz=mat2(.94,.342,-.342,.94)*q.yz;m.yz=mat2(.94,.342,-.342,.94)*m.yz;
+ float z=smoothstep(0.,1.,zoom);
+ q.y-=mix(0.,.6,z);
+ float cam=mix(5.4,2.9,z),d=cam-q.z;
+ gl_Position=vec4(q.x*2.9*fit/asp,q.y*2.9*fit,(d-5.)*.2*d,d);
+ if(dot(m,vec3(0,0,1))<0.)m=-m;
+ vec3 L=normalize(vec3(-.5,.7,.6));
+ float dif=max(dot(m,L),0.),thru=max(dot(m,-L),0.);
+ float spec=pow(max(dot(m,normalize(L+vec3(0,0,1))),0.),24.);
+ float depth=clamp(.82+q.z*.28,.5,1.1);
+ col=c*(.5+.62*dif+.15*thru)*depth+spec*.16;
+ float size=i.w;
+ if(i.z>.5&&i.z<1.5){col=mix(col,vec3(1.),.55+.45*sin(T*2.+p.x*40.));size=2.2;}
+ if(i.z>2.5)col=c;else col=mix(col,vec3(1.,.93,.7),glow*.85);
+ gl_PointSize=max(1.,px*size/d);
+}`));
+gl.attachShader(pg,sh(35632,`precision mediump float;varying vec3 col;
+void main(){if(length(gl_PointCoord-.5)>.5)discard;gl_FragColor=vec4(col,1.);}`));
+gl.linkProgram(pg);gl.useProgram(pg);
+gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array(P),35044);
+[['p',3,0],['n',3,3],['c',3,6],['i',4,9],['a',3,13]].forEach(([k,s,o])=>{const l=gl.getAttribLocation(pg,k);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,5126,false,64,o*4)});
+const U=Object.fromEntries(['T','yaw','zoom','asp','px','fit'].map(k=>[k,gl.getUniformLocation(pg,k)]));
+gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
+
+const code=[petal,rose,lily,daisy].map((f,i)=>['// kelopak demi kelopak','// mawar mekar berlapis','// lili, lengkap dengan benang sari','// aster putih yang segar'][i]+'\n'+f).join('\n\n');
+let t0=performance.now(),drag=0,last=null,shown=-1;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+cv.onpointerdown=e=>{last=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(last!==null){drag+=(e.clientX-last)*.01;last=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>last=null;
+cv.ondblclick=()=>t0=performance.now();
+function frame(now){
+  const t=(now-t0)/1000,T=calm?t+14:t,d=Math.min(devicePixelRatio||1,2);
+  const w=cv.clientWidth*d|0,h=cv.clientHeight*d|0;
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;gl.viewport(0,0,w,h)}
+  const asp=w/h,fit=Math.min(1,asp/.78),c=(T-10.5)%15;
+  const zoom=calm||T<10.5?0:Math.max(0,Math.min(1,c/3,(10-c)/3));
+  gl.uniform1f(U.T,T);gl.uniform1f(U.yaw,(calm?0:t*.28)+drag);
+  gl.uniform1f(U.zoom,calm?0:Math.max(zoom,.45*Math.max(0,1-T/6)));gl.uniform1f(U.asp,asp);gl.uniform1f(U.fit,fit);gl.uniform1f(U.px,h*fit*.033);
+  gl.clear(16640);gl.drawArrays(0,0,P.length/16);
+  const n=Math.floor(t*45)%code.length;
+  if(n!==shown){shown=n;pre.textContent=code.slice(0,n).split('\n').slice(-12).join('\n')+'▌'}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
